@@ -2,13 +2,13 @@ const WEBHOOK_BASE = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=';
 
 const ROBOTS = [
   {
-    key: '21117d2f-d063-4fab-8fd4-0918e00bfafc',
-    name: '服务销售机器人发布',
-  },
-  {
     key: 'd0c74672-9b6f-42a2-a663-5ce1caa57452',
     name: '服务销售机器人发布（测试）',
   },
+  {
+    key: '21117d2f-d063-4fab-8fd4-0918e00bfafc',
+    name: '服务销售机器人发布',
+  }
 ];
 
 function listRobots() {

@@ -4,7 +4,16 @@
   "description": "HTTP 抓包代理与企业微信机器人（来自 workbench）",
   "version": "0.1.1",
   "publisher": "workbench",
+  "icon": "media/icon.png",
   "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nagq/workbench-plugin.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nagq/workbench-plugin/issues"
+  },
+  "homepage": "https://github.com/nagq/workbench-plugin#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
