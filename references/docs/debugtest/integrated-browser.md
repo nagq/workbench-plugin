@@ -1,0 +1,261 @@
+---
+ContentId: f8e2a7c1-9d3b-4e5f-a6c8-1b2d3e4f5a6b
+DateApproved: 6/3/2026
+MetaDescription: Use the integrated browser in VS Code to preview and debug web apps, navigate to URLs, and add page elements, screenshots, or console logs as context to AI chat.
+MetaSocialImage: images/debugging/debugging-social.png
+---
+# Integrated browser
+
+The integrated browser enables you to open and interact with web pages directly inside VS Code. Use it to preview web applications, test authentication flows, and select page elements to add as context to your AI chat prompts.
+
+![Screenshot of the integrated browser in VS Code displaying a web page.](images/integrated-browser/integrated-browser.png)
+
+>[!NOTE]
+> The integrated browser is currently an experimental feature and may change in future releases.
+
+## Open the browser
+
+There are several ways to open the integrated browser:
+
+* Run the **Browser: Open Integrated Browser** command from the Command Palette (`kb(workbench.action.showCommands)`).
+* Select **View** > **Browser** from the menu bar, or use the `kb(workbench.action.browser.openOrList)` keyboard shortcut.
+* Select the globe button in the VS Code title bar. Use the `setting(workbench.browser.showInTitleBar)` setting to control whether the globe button appears.
+* Select a `localhost` link anywhere in VS Code, like the terminal or chat. Enable this behavior with the `setting(workbench.browser.openLocalhostLinks)` setting.
+* Ask an agent to open or interact with a web page. See [Browser tools for agents](#browser-tools-for-agents).
+* Start a debug session with the `editor-browser` debug type. See [Debugging](#debugging).
+
+You can open multiple browser instances simultaneously, each in its own editor tab. When a browser tab is already open, the **View** > **Browser** menu item and the title bar globe button open the [tab management](#tab-management) Quick Pick instead of creating a new browser tab.
+
+## Navigation
+
+The browser supports `http://`, `https://`, and `file://` URLs. Use the address bar to navigate to any URL, or use in-page links to navigate within a site.
+
+* Normal navigation and anchor links work as expected
+* `kbstyle(Ctrl+click)` (`kbstyle(Cmd+click)` on macOS) opens links in a new browser tab
+* Popups are blocked, but new tabs are allowed
+
+### Address bar and suggestions
+
+When you select the address bar, a suggestions picker opens to help you navigate. On a new browser tab, the picker opens automatically. Type a URL and press `kbstyle(Enter)` to navigate. As you type, the picker filters your favorites and other suggestions.
+
+To focus the address bar and open the picker at any time, run the **Browser: Focus URL Input** command or press `kb(browser.focusUrlInput)`.
+
+![Screenshot of a popup around the browser URL bar showing favorites and opened tabs.](images/integrated-browser/browser-url-bar.png)
+
+You can control the picker with the keyboard:
+
+* Press `kbstyle(Esc)` to close the picker and switch to a plain input. Type to reopen the picker, press `kbstyle(Enter)` to navigate, or press `kbstyle(Esc)` again to focus the loaded page.
+* Press `kbstyle(Tab)` to move focus along the browser toolbar.
+
+### Favorites
+
+To favorite the current page, open the address bar and select the star icon. The star icon stays visible in the address bar to indicate that the page is favorited. Favorited pages appear in the suggestions picker and filter as you type. Select a favorite to navigate to it.
+
+![Screenshot of the integrated browser highlighting a star button labeled "Add to Favorites" in the browser URL bar.](images/integrated-browser/browser-favorite-button.png)
+
+### Open tabs
+
+On a new browser tab that hasn't navigated to a page, the suggestions picker also lists your other open browser tabs. Select a tab to switch to it. VS Code closes the new tab and activates the one you selected.
+
+## Tab management
+
+Use the **Browser: Quick Open Browser Tab...** command (`kb(workbench.action.browser.quickOpen)`) to quickly switch between open browser tabs. The Quick Pick lists all open tabs grouped by editor group, and you can type to filter by tab name or URL.
+
+From the Quick Pick, you can:
+
+* Select a tab to switch to it
+* Select **New Integrated Browser Tab** to open a new browser tab
+* Select the close button on a tab to close it
+* Select the **Close All** button to close all browser tabs
+
+You can also close browser tabs with the following commands:
+
+| Command | Description |
+|---------|-------------|
+| **Browser: Close All Browser Tabs** | Close all browser tabs across all editor groups. |
+| **Browser: Close All Browser Tabs in Group** | Close all browser tabs in the current editor group. |
+
+The **Close All Browser Tabs** option is also available in the right-click context menu on browser editor tabs.
+
+## Developer Tools
+
+Toggle the browser's Developer Tools from the browser toolbar to inspect elements, view console output, and debug page issues.
+
+## Debugging
+
+You can debug web applications directly in the integrated browser by using the `editor-browser` debug type in your `launch.json` configuration. Launch a new browser tab with the debugger attached, or attach to a tab that is already open. This works anywhere Visual Studio Code Desktop is supported, even without an external browser installed.
+
+> [!NOTE]
+> The `editor-browser` debug type is not yet available in the **Run and Debug** auto-detection flows. You need to manually add it to your `launch.json` file.
+
+### Launch a debug session
+
+To launch a new integrated browser tab and start debugging, add a launch configuration to your `.vscode/launch.json` file:
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "editor-browser",
+      "request": "launch",
+      "name": "Launch in integrated browser",
+      "url": "http://localhost:8000"
+    }
+  ]
+}
+```
+
+Press `kb(workbench.action.debug.start)` to open the URL in the integrated browser with the debugger attached. Standard debugging features like breakpoints, stepping, and variable inspection work as expected. The browser tab closes automatically when you stop the debug session.
+
+### Attach to an existing tab
+
+To attach the debugger to an integrated browser tab that is already open, use an attach configuration:
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "editor-browser",
+      "request": "attach",
+      "name": "Attach to integrated browser"
+    }
+  ]
+}
+```
+
+When you start this configuration:
+
+* If no integrated browser tabs are open, VS Code creates a new tab and attaches to it.
+* If one tab is open, VS Code attaches to it automatically.
+* If multiple tabs are open, a picker lets you choose which tab to attach to.
+
+The browser tab stays open when you stop the debug session.
+
+To automatically attach to a tab with a specific URL, add a `urlFilter` property to the configuration:
+
+```json
+{
+  "type": "editor-browser",
+  "request": "attach",
+  "name": "Attach to localhost",
+  "urlFilter": "http://localhost:3000/*"
+}
+```
+
+If one tab matches the filter, VS Code attaches to it directly. If multiple tabs match, the picker shows only the filtered results.
+
+For a full reference of launch configuration attributes, see [Browser debugging in VS Code](/docs/nodejs/browser-debugging.md#launch-configuration-attributes).
+
+## Standalone window
+
+Move the browser to its own floating window by right-clicking the editor tab and selecting **Move into New Window**. Use **Set Always on Top** from the floating window's title bar to keep it visible.
+
+## Add context to AI chat
+
+The browser toolbar has an **Add to Chat** split button with actions that let you capture different types of context from the current page and attach them to your chat prompt. These actions are also available from the Command Palette.
+
+<!-- TODO: add screenshot of the "Add to Chat" split-button dropdown showing the three actions -->
+
+### Add elements
+
+Select elements from a web page to add them as context to your chat prompt. This is useful for getting help with specific HTML elements, CSS styles, or debugging UI issues.
+
+1. Open the integrated browser and navigate to your web app.
+1. Select the **Add Element to Chat** button in the browser toolbar to enter selection mode.
+1. Hover over elements and select to add them to your chat prompt.
+
+Configure what information is included:
+
+| Setting                                          | Description                               |
+|--------------------------------------------------|-------------------------------------------|
+| `setting(chat.sendElementsToChat.attachCSS)`     | Include CSS styles for selected elements  |
+| `setting(chat.sendElementsToChat.attachImages)`  | Include screenshots of selected elements  |
+
+### Add a screenshot
+
+Capture a screenshot of the page and attach it as an image to your chat prompt. Use this to ask about layout issues, get feedback on a design, or show the current state of your web app. The screenshot is captured before the chat panel opens, so it reflects the page as you see it.
+
+The **Add to Chat** dropdown in the browser toolbar offers three capture modes:
+
+| Mode | Description |
+|------|-------------|
+| **Add Screenshot to Chat** | Capture the current browser viewport. |
+| **Add Area Screenshot to Chat** | Drag to select a rectangular area of the page, then capture only that region. |
+| **Add Full Page Screenshot to Chat (Experimental)** | Capture the entire scrollable page, including content beyond the current viewport. |
+
+Each mode is also available as a **Browser:** command in the Command Palette.
+
+> [!NOTE]
+> The full page screenshot mode is experimental. To enable it, set `setting(workbench.browser.experimentalUserTools.enabled)` to `true`.
+
+### Add console logs
+
+Capture the console output from the current page and attach it as context to your chat prompt. This is useful for debugging runtime errors or unexpected behavior in your web app.
+
+Select **Add Console Logs to Chat** from the browser toolbar or run the **Browser: Add Console Logs to Chat** command.
+
+Learn more about [adding context to chat](/docs/chat/copilot-chat-context.md).
+
+## Permissions
+
+The browser automatically denies most permission requests (camera, microphone, geolocation) for security. Notifications, clipboard access, and file selection are allowed.
+
+## Session storage
+
+Control how the integrated browser stores session data such as cookies, logins, localStorage, and cache with the `setting(workbench.browser.dataStorage)` setting.
+
+| Mode | Description |
+|------|-------------|
+| `global` | Data persists and is shared across all browser tabs and workspaces. |
+| `workspace` | Data persists within a workspace but is isolated between workspaces. |
+| `ephemeral` | Data is not shared between tabs or persisted. Similar to incognito mode. |
+
+To clear stored data, select the menu in the browser toolbar and choose **Clear Storage (Global)** or **Clear Storage (Workspace)** depending on your current storage mode. Reload the browser tab after clearing storage to apply the changes.
+
+> [!NOTE]
+> In untrusted workspaces, the browser always uses ephemeral mode regardless of the setting, to protect your data.
+
+## Use with the Live Preview extension
+
+The Live Preview extension can use the integrated browser for previewing web pages. Enable the `setting(livePreview.useIntegratedBrowser)` setting to use it as the default preview browser.
+
+## Browser tools for agents
+
+> [!NOTE]
+> Browser tools for agents are currently experimental.
+
+Agents can read and interact with pages in the integrated browser by using built-in browser tools. When enabled, agents can open browser pages, navigate to URLs, read page content and console errors, take screenshots, click elements, type text, hover over elements, drag elements, handle dialogs, and run Playwright code, all without requiring an external MCP server.
+
+Browser tools are different from [adding context to AI chat](#add-context-to-ai-chat). The Add to Chat actions let you manually pick page elements, capture screenshots, or attach console logs as context for a chat prompt. Browser tools let agents autonomously interact with web pages to complete tasks.
+
+To enable browser tools, set the `setting(workbench.browser.enableChatTools)` setting to `true`. The tools are then available to the agent automatically.
+
+
+### Share a browser page with agents
+
+To let an agent read and interact with a page you opened, select the **Share with Agent** button in the browser toolbar. A confirmation dialog asks you to approve sharing before the agent gets access.
+
+![Screenshot showing the integrated browser, highlighting the Share with Agent button. The Chat view shows that the agent can see the shared browser page.](images/integrated-browser/share-with-agent.png)
+
+A visual indicator on the browser tab shows that a page is currently being shared. To stop sharing, select the **Share with Agent** button again. This immediately revokes the agent's access to that page.
+
+You can now ask the agent to read content from the page or interact with it. For example, you could ask "What is the title of the page?" or "Click the login button and tell me if it works."
+
+Shared pages use your existing browser session, including cookies and login state. Pages opened by the agent use isolated ephemeral sessions, so they don't share cookies or storage with your other browser tabs.
+
+### Agent-initiated share requests
+
+When you have open browser tabs that are not shared, the agent can detect that unshared tabs exist and prompt you to share one. For example, if you ask "what's on this browser page?" and no tabs are shared, the agent shows a question carousel that lets you choose whether to share a tab.
+
+When the agent tries to open a new page and you already have open tabs on the same domain, you are prompted to share an existing tab instead of opening a new one. Only tabs with a matching domain and port are listed. If you select **No**, the agent opens a new tab and only the new tab is shared.
+
+In autopilot mode, share requests are automatically declined to preserve your privacy.
+
+## Related
+
+* [Browser debugging in VS Code](/docs/nodejs/browser-debugging.md)
+* [Test web apps with browser agent tools](/docs/agents/guides/browser-agent-testing-guide.md)
+* [Add context to AI chat](/docs/chat/copilot-chat-context.md)
+* [Port forwarding](/docs/debugtest/port-forwarding.md)
