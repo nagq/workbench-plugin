@@ -41,7 +41,7 @@
         {
           "id": "workbench",
           "title": "工作台",
-          "icon": "media/icon.svg"
+          "icon": "media/icon-activitybar.svg"
         }
       ]
     },
