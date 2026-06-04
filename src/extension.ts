@@ -16,14 +16,18 @@ export function activate(context: vscode.ExtensionContext) {
   );
   const weworkProvider = new WeworkWebviewProvider(context.extensionUri);
 
+  const webviewOptions = { retainContextWhenHidden: true };
+
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(
       ProxyWebviewProvider.viewType,
-      proxyProvider
+      proxyProvider,
+      { webviewOptions }
     ),
     vscode.window.registerWebviewViewProvider(
       WeworkWebviewProvider.viewType,
-      weworkProvider
+      weworkProvider,
+      { webviewOptions }
     ),
     vscode.commands.registerCommand('workbench.openProxy', async () => {
       await vscode.commands.executeCommand('workbench.proxyView.focus');

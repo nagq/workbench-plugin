@@ -22,7 +22,14 @@ export class ProxyWebviewProvider implements vscode.WebviewViewProvider {
       enableScripts: true,
       localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media')],
     };
-    webviewView.webview.html = this.getHtml(webviewView.webview);
+
+    try {
+      webviewView.webview.html = this.getHtml(webviewView.webview);
+    } catch (err) {
+      const msg = (err as Error).message || String(err);
+      webviewView.webview.html = `<!DOCTYPE html><body style="padding:16px;font-family:var(--vscode-font-family);color:var(--vscode-errorForeground)">HTTP 代理界面加载失败：${msg}</body>`;
+      return;
+    }
 
     webviewView.webview.onDidReceiveMessage(async (msg) => {
       const { id, command, payload } = msg as {
@@ -67,7 +74,7 @@ export class ProxyWebviewProvider implements vscode.WebviewViewProvider {
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src ${webview.cspSource} 'nonce-${nonce}';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="${styleUri}" />
   <title>HTTP 代理</title>

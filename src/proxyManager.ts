@@ -1,29 +1,41 @@
 import * as vscode from 'vscode';
 import type { ProxyLogEntry, ProxyStatus } from './types';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { ProxyService } = require('../services/proxy/proxyService') as {
-  ProxyService: new (opts: {
-    storagePath: string;
-    onLog?: (entry: ProxyLogEntry) => void;
-    onStats?: (stats: { requestCount: number; savedCount: number }) => void;
-  }) => {
-    start: (options?: Record<string, unknown>) => Promise<ProxyStatus>;
-    stop: () => Promise<{ ok: boolean; error?: string }>;
-    status: () => ProxyStatus;
-    updateFilter: (options: Record<string, unknown>) => {
-      domainKeywords: string[];
-      addressKeywords: string[];
-    };
-    clearLogs: () => { ok: boolean };
-    getLogs: (filter?: Record<string, unknown>) => ProxyLogEntry[];
+type ProxyServiceCtor = new (opts: {
+  storagePath: string;
+  onLog?: (entry: ProxyLogEntry) => void;
+  onStats?: (stats: { requestCount: number; savedCount: number }) => void;
+}) => {
+  start: (options?: Record<string, unknown>) => Promise<ProxyStatus>;
+  stop: () => Promise<{ ok: boolean; error?: string }>;
+  status: () => ProxyStatus;
+  updateFilter: (options: Record<string, unknown>) => {
+    domainKeywords: string[];
+    addressKeywords: string[];
   };
+  clearLogs: () => { ok: boolean };
+  getLogs: (filter?: Record<string, unknown>) => ProxyLogEntry[];
 };
+
+function loadProxyServiceCtor(): ProxyServiceCtor {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('../services/proxy/proxyService').ProxyService;
+  } catch (err) {
+    const e = err as NodeJS.ErrnoException;
+    if (e.code === 'MODULE_NOT_FOUND') {
+      throw new Error(
+        '未找到 http-mitm-proxy 依赖，请在插件目录执行 npm install 后重新打包安装 VSIX'
+      );
+    }
+    throw err;
+  }
+}
 
 type ProxyListener = (message: Record<string, unknown>) => void;
 
 export class ProxyManager {
-  private service: InstanceType<typeof ProxyService> | null = null;
+  private service: InstanceType<ProxyServiceCtor> | null = null;
   private listeners = new Set<ProxyListener>();
 
   constructor(private readonly storagePath: string) {}
@@ -39,8 +51,9 @@ export class ProxyManager {
     }
   }
 
-  private getService(): InstanceType<typeof ProxyService> {
+  private getService(): InstanceType<ProxyServiceCtor> {
     if (!this.service) {
+      const ProxyService = loadProxyServiceCtor();
       this.service = new ProxyService({
         storagePath: this.storagePath,
         onLog: (entry: ProxyLogEntry) => this.emit({ type: 'log', entry }),
@@ -54,7 +67,30 @@ export class ProxyManager {
     command: string,
     payload?: Record<string, unknown>
   ): Promise<unknown> {
-    const svc = this.getService();
+    let svc: InstanceType<ProxyServiceCtor>;
+    try {
+      svc = this.getService();
+    } catch (err) {
+      const msg = (err as Error).message || String(err);
+      if (command === 'status') {
+        return {
+          running: false,
+          port: Number(payload?.port) || 8084,
+          requestCount: 0,
+          savedCount: 0,
+          domainKeywords: [],
+          addressKeywords: [],
+          caCertPath: '',
+          certUrl: '',
+          lanAddresses: [],
+          error: msg,
+        };
+      }
+      if (command === 'getLogs') {
+        return [];
+      }
+      return { ok: false, error: msg, running: false };
+    }
     switch (command) {
       case 'start': {
         try {

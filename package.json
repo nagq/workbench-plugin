@@ -2,14 +2,17 @@
   "name": "workbench-tools",
   "displayName": "工作台工具",
   "description": "HTTP 抓包代理与企业微信机器人（来自 workbench）",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "workbench",
   "license": "ISC",
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": ["Other"],
-  "activationEvents": [],
+  "activationEvents": [
+    "onView:workbench.proxyView",
+    "onView:workbench.weworkView"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
@@ -57,6 +60,7 @@
   "dependencies": {
     "http-mitm-proxy": "^1.1.0"
   },
+  "bundledDependencies": ["http-mitm-proxy"],
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/vscode": "^1.85.0",

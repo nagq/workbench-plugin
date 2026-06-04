@@ -77,6 +77,17 @@ code --uninstall-extension workbench.workbench-tools
 
 扩展 ID 为 `publisher.name`，当前为 `workbench.workbench-tools`。
 
+## 故障排查
+
+### 侧边栏一直 Loading、界面空白
+
+1. **重新编译并重载**：修改代码后需 `npm run compile`，再在编辑器中执行 **Developer: Reload Window**。
+2. **查看扩展宿主日志**：输出面板选择 **Log (Extension Host)**，搜索 `workbench-tools`。
+3. **VSIX 缺少依赖**（常见报错 `Cannot find module 'http-mitm-proxy'`）：
+   - 在插件目录执行 `npm install` 后重新 `npm run package` 安装新版 VSIX；
+   - 旧版 `.vscodeignore` 若排除了 `node_modules`，打出来的包不会带依赖，需升级到 **0.1.1+** 并重新安装。
+4. 若仅 **HTTP 代理** 报错而 **企微机器人** 正常，多为 `http-mitm-proxy` 未打进安装包，按上一步重新打包即可。
+
 ## 使用
 
 ### 命令

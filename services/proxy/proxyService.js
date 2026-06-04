@@ -2,8 +2,13 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const net = require('net');
-const Proxy = require('http-mitm-proxy').Proxy;
 const { normalizeHeaders, parseUrlParts } = require('./formatter');
+
+function getMitmProxy() {
+  // 延迟加载，避免扩展激活/安装时因缺少 node_modules 导致整个插件崩溃
+  // eslint-disable-next-line global-require
+  return require('http-mitm-proxy');
+}
 
 const MAX_LOGS = 2000;
 const DEFAULT_PORT = 8084;
@@ -260,7 +265,7 @@ class ProxyService {
   _attachHandlers(proxy) {
     const self = this;
 
-    proxy.use(Proxy.gunzip);
+    proxy.use(getMitmProxy().Proxy.gunzip);
 
     proxy.onRequest((ctx, callback) => {
       ctx._reqChunks = [];
@@ -343,7 +348,7 @@ class ProxyService {
     this.sslCaDir = path.join(this.storagePath, 'proxy-certs');
     fs.mkdirSync(this.sslCaDir, { recursive: true });
 
-    this.proxy = new Proxy();
+    this.proxy = new getMitmProxy().Proxy();
     this._attachHandlers(this.proxy);
     this.requestCount = 0;
 

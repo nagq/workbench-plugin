@@ -4,7 +4,10 @@ src/**
 temp/**
 docs/**
 references/**
-node_modules/**
+documents/**
+temp/**
+*.vsix
+package-lock.json
 *.map
 .gitignore
 tsconfig.json
