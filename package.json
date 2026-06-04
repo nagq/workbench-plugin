@@ -1,0 +1,66 @@
+{
+  "name": "workbench-tools",
+  "displayName": "工作台工具",
+  "description": "HTTP 抓包代理与企业微信机器人（来自 workbench）",
+  "version": "0.1.0",
+  "publisher": "workbench",
+  "license": "ISC",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "workbench.openProxy",
+        "title": "打开 HTTP 代理",
+        "category": "工作台"
+      },
+      {
+        "command": "workbench.openWework",
+        "title": "打开企微机器人",
+        "category": "工作台"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "workbench",
+          "title": "工作台",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "workbench": [
+        {
+          "type": "webview",
+          "id": "workbench.proxyView",
+          "name": "HTTP 代理"
+        },
+        {
+          "type": "webview",
+          "id": "workbench.weworkView",
+          "name": "企微机器人"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "http-mitm-proxy": "^1.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.7.0",
+    "@vscode/vsce": "^3.2.0"
+  }
+}

@@ -1,0 +1,39 @@
+export interface ProxyLogEntry {
+  seq: number;
+  time: string;
+  method: string;
+  url: string;
+  hostname: string;
+  path: string;
+  statusCode: number;
+  requestHeaders: Record<string, string>;
+  responseHeaders: Record<string, string>;
+  requestBody: string;
+  responseBody: string;
+}
+
+export interface ProxyStatus {
+  running: boolean;
+  port: number;
+  requestCount: number;
+  savedCount: number;
+  domainKeywords: string[];
+  addressKeywords: string[];
+  caCertPath: string;
+  certUrl: string;
+  lanAddresses: string[];
+  error?: string;
+  code?: string;
+}
+
+export interface WeworkRobot {
+  key: string;
+  name: string;
+}
+
+export interface WeworkSendResult {
+  ok: boolean;
+  error?: string;
+  errcode?: number;
+  response?: Record<string, unknown>;
+}
