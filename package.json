@@ -32,6 +32,18 @@
         "title": "打开企微机器人",
         "category": "工作台",
         "icon": "$(comment)"
+      },
+      {
+        "command": "workbench.openIds",
+        "title": "身份证号生成",
+        "category": "工作台",
+        "icon": "$(person)"
+      },
+      {
+        "command": "workbench.openMemberIds",
+        "title": "家人身份证号生成",
+        "category": "工作台",
+        "icon": "$(organization)"
       }
     ],
     "viewsContainers": {

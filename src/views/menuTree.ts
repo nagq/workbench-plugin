@@ -22,6 +22,18 @@ const ENTRIES: MenuEntry[] = [
     command: 'workbench.openWework',
     icon: 'comment',
   },
+  {
+    id: 'memberIds',
+    label: '家人身份证号生成',
+    command: 'workbench.openMemberIds',
+    icon: 'organization',
+  },
+  {
+    id: 'ids',
+    label: '身份证号生成',
+    command: 'workbench.openIds',
+    icon: 'person',
+  },
 ];
 
 class MenuTreeProvider implements vscode.TreeDataProvider<MenuEntry> {
