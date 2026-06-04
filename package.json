@@ -77,6 +77,19 @@
               "updatedAt": { "type": "string" }
             }
           }
+        },
+        "workbench.wework.robots": {
+          "type": "array",
+          "default": [],
+          "description": "自定义企业微信机器人（名称 + Webhook Key）。内置机器人不在此配置。",
+          "items": {
+            "type": "object",
+            "required": ["name", "key"],
+            "properties": {
+              "name": { "type": "string", "description": "显示名称" },
+              "key": { "type": "string", "description": "Webhook Key（机器人 ID）" }
+            }
+          }
         }
       }
     }

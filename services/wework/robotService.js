@@ -1,36 +1,16 @@
 const WEBHOOK_BASE = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=';
 
-const ROBOTS = [
-  {
-    key: 'd0c74672-9b6f-42a2-a663-5ce1caa57452',
-    name: '服务销售机器人发布（测试）',
-  },
-  {
-    key: '21117d2f-d063-4fab-8fd4-0918e00bfafc',
-    name: '服务销售机器人发布',
-  }
-];
-
-function listRobots() {
-  return ROBOTS.map(({ key, name }) => ({ key, name }));
-}
-
-function getRobotByKey(key) {
-  return ROBOTS.find((item) => item.key === key) || null;
-}
-
 async function sendMarkdownV2(key, content) {
-  const robot = getRobotByKey(key);
-  if (!robot) {
-    return { ok: false, error: '未找到对应的企业微信机器人' };
-  }
-
+  const robotKey = String(key ?? '').trim();
   const text = String(content ?? '').trim();
+  if (!robotKey) {
+    return { ok: false, error: '未选择企业微信机器人' };
+  }
   if (!text) {
     return { ok: false, error: '消息内容不能为空' };
   }
 
-  const url = `${WEBHOOK_BASE}${encodeURIComponent(key)}`;
+  const url = `${WEBHOOK_BASE}${encodeURIComponent(robotKey)}`;
   const body = {
     msgtype: 'markdown_v2',
     markdown_v2: { content: text },
@@ -59,4 +39,4 @@ async function sendMarkdownV2(key, content) {
   }
 }
 
-module.exports = { listRobots, sendMarkdownV2 };
+module.exports = { sendMarkdownV2 };

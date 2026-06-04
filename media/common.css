@@ -274,6 +274,26 @@ dialog menu {
   overflow: auto;
 }
 
+.wework-panel .robot-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  margin-bottom: 12px;
+}
+
+.wework-panel .robot-select-field {
+  flex: 1;
+  min-width: 200px;
+  margin-bottom: 0;
+}
+
+.wework-panel .robot-actions {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 2px;
+}
+
 .field {
   display: flex;
   flex-direction: column;

@@ -47,7 +47,21 @@ code --uninstall-extension workbench.workbench-tools
 
 ## 配置企微机器人
 
-编辑 `services/wework/robotService.js` 中的 `ROBOTS` 数组，修改后重新 `npm run compile` 并打包 / 重载扩展。
+内置两个机器人（不可删除），自定义机器人保存在用户 `settings.json` 的 `workbench.wework.robots`：
+
+```json
+{
+  "workbench.wework.robots": [
+    {
+      "name": "我的机器人",
+      "key": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+    }
+  ]
+}
+```
+
+- UI 中「新增 / 删除」会写入用户 settings（仅自定义项可删）
+- 在 settings.json 中编辑后，Panel 下拉列表会自动刷新
 
 ## HTTP 代理配置预设
 

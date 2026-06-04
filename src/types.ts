@@ -42,6 +42,7 @@ export interface ProxyPreset {
 export interface WeworkRobot {
   key: string;
   name: string;
+  builtin?: boolean;
 }
 
 export interface WeworkSendResult {

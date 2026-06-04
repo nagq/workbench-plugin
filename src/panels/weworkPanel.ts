@@ -1,15 +1,17 @@
 import * as vscode from 'vscode';
-import type { WeworkRobot, WeworkSendResult } from '../types';
+import type { WeworkSendResult } from '../types';
 import { getNonce } from '../utils/webview';
+import { WeworkRobotsStore } from '../weworkRobots';
 import { PanelRegistry } from './panelRegistry';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { listRobots, sendMarkdownV2 } = require('../../services/wework/robotService') as {
-  listRobots: () => WeworkRobot[];
+const { sendMarkdownV2 } = require('../../services/wework/robotService') as {
   sendMarkdownV2: (key: string, content: string) => Promise<WeworkSendResult>;
 };
 
 export const WEWORK_PANEL_KEY = 'workbench.weworkPanel';
+
+const robotsStore = new WeworkRobotsStore();
 
 function getWeworkHtml(
   webview: vscode.Webview,
@@ -35,16 +37,21 @@ function getWeworkHtml(
 <body class="panel wework-panel">
   <header>
     <h1>企业微信机器人</h1>
-    <p class="hint">选择机器人并编辑 Markdown v2 内容后发送</p>
   </header>
   <section class="card">
-    <label class="field">
-      <span>选择机器人</span>
-      <select id="robotSelect"><option value="">加载中…</option></select>
-    </label>
+    <div class="robot-toolbar">
+      <label class="field robot-select-field">
+        <span>选择机器人</span>
+        <select id="robotSelect"><option value="">加载中…</option></select>
+      </label>
+      <div class="robot-actions">
+        <button type="button" id="btnAddRobot">新增</button>
+        <button type="button" class="danger" id="btnDeleteRobot" disabled>删除</button>
+      </div>
+    </div>
     <label class="field">
       <span>Markdown 内容</span>
-      <textarea id="content" rows="22" placeholder="请输入 markdown_v2 格式内容"></textarea>
+      <textarea id="content" rows="20" placeholder="请输入 markdown 格式内容"></textarea>
     </label>
     <div class="actions">
       <button type="button" class="primary" id="btnSend">发送消息</button>
@@ -52,22 +59,46 @@ function getWeworkHtml(
     </div>
     <div id="resultBar" class="status hidden"></div>
   </section>
+  <dialog id="addRobotDialog">
+    <form method="dialog">
+      <p>新增企业微信机器人（Webhook Key）</p>
+      <label class="field">
+        <span>名称</span>
+        <input id="robotName" placeholder="显示名称" maxlength="40" />
+      </label>
+      <label class="field">
+        <span>Webhook Key</span>
+        <input id="robotKey" placeholder="机器人 ID / key" spellcheck="false" />
+      </label>
+      <menu>
+        <button type="button" value="cancel">取消</button>
+        <button type="submit" class="primary" value="default">保存</button>
+      </menu>
+    </form>
+  </dialog>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
 }
 
 function attachWeworkMessages(webview: vscode.Webview): vscode.Disposable {
-  return webview.onDidReceiveMessage(async (msg) => {
+  const messageDisposable = webview.onDidReceiveMessage(async (msg) => {
     const { id, command, payload } = msg as {
       id?: string;
       command: string;
-      payload?: { key?: string; content?: string };
+      payload?: { key?: string; name?: string; content?: string };
     };
     try {
       let result: unknown;
       if (command === 'listRobots') {
-        result = listRobots();
+        result = robotsStore.list();
+      } else if (command === 'addRobot') {
+        result = await robotsStore.add({
+          name: payload?.name || '',
+          key: payload?.key || '',
+        });
+      } else if (command === 'deleteRobot') {
+        result = await robotsStore.delete(payload?.key || '');
       } else if (command === 'sendMarkdown') {
         result = await sendMarkdownV2(
           payload?.key || '',
@@ -85,6 +116,20 @@ function attachWeworkMessages(webview: vscode.Webview): vscode.Disposable {
         error: (err as Error).message,
       });
     }
+  });
+
+  const configDisposable = vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration('workbench.wework.robots')) {
+      webview.postMessage({
+        type: 'robotsChanged',
+        robots: robotsStore.list(),
+      });
+    }
+  });
+
+  return new vscode.Disposable(() => {
+    messageDisposable.dispose();
+    configDisposable.dispose();
   });
 }
 
