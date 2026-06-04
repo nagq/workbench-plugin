@@ -49,6 +49,31 @@ code --uninstall-extension workbench.workbench-tools
 
 编辑 `services/wework/robotService.js` 中的 `ROBOTS` 数组，修改后重新 `npm run compile` 并打包 / 重载扩展。
 
+## HTTP 代理配置预设
+
+预设保存在**用户级** `settings.json` 的 `workbench.proxy.presets` 数组中（通过 Configuration API 读写，勿手改文件路径）。
+
+```json
+{
+  "workbench.proxy.presets": [
+    {
+      "id": "dev-8084",
+      "name": "本地开发",
+      "port": 8084,
+      "captureDomain": "api.example.com",
+      "captureAddress": "",
+      "viewDomain": "",
+      "viewAddress": "",
+      "updatedAt": "2026-06-04T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+- UI 中「保存配置 / 删除」会写入用户 settings
+- 在 settings.json 中编辑后，代理 Panel 会自动刷新下拉列表
+- 首次打开会尝试从旧版 Webview `localStorage` 一次性迁移
+
 ## 图标
 
 | 用途 | 配置 | 文件 |
@@ -70,7 +95,7 @@ code --uninstall-extension workbench.workbench-tools
 |------|----------------------|----------------|
 | MITM 抓包 / 过滤 / 日志 | `services/proxy/proxyService.js` 同源逻辑 | 一致（证书目录在 `globalStorage`） |
 | 实时日志推送 | IPC `proxy:log` / `proxy:stats` | Webview `postMessage` |
-| 配置预设 | `localStorage` key `workbench:proxy-config-presets` | `workbench-plugin:proxy-config-presets`（不互通） |
+| 配置预设 | `localStorage` key `workbench:proxy-config-presets` | 用户 `settings.json` → `workbench.proxy.presets`（Settings Sync 可同步） |
 | 证书页 / 外链 | `<a href>` 直接打开 | 经 `openExternal` 用系统浏览器打开 |
 | MITM 证书目录 | `userData/proxy-certs` | 优先复用桌面端 `Workbench/proxy-certs`，否则扩展目录 |
 | 代理失败日志 | 控制台 | `onError` 写入列表（status `0`） |

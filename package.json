@@ -58,6 +58,25 @@
           "type": "string",
           "default": "",
           "description": "MITM 证书目录（proxy-certs 文件夹路径）。留空则优先复用 workbench 桌面端证书。"
+        },
+        "workbench.proxy.presets": {
+          "type": "array",
+          "default": [],
+          "description": "HTTP 代理配置预设（端口、抓包/查看过滤）。可在设置 UI 或 settings.json 中编辑。",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "port"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "port": { "type": "number" },
+              "captureDomain": { "type": "string" },
+              "captureAddress": { "type": "string" },
+              "viewDomain": { "type": "string" },
+              "viewAddress": { "type": "string" },
+              "updatedAt": { "type": "string" }
+            }
+          }
         }
       }
     }

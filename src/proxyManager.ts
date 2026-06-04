@@ -1,5 +1,5 @@
-import * as vscode from 'vscode';
-import type { ProxyLogEntry, ProxyStatus } from './types';
+import type { ProxyLogEntry, ProxyPreset, ProxyStatus } from './types';
+import { ProxyPresetsStore } from './proxyPresets';
 
 type ProxyServiceCtor = new (opts: {
   storagePath: string;
@@ -38,11 +38,16 @@ type ProxyListener = (message: Record<string, unknown>) => void;
 export class ProxyManager {
   private service: InstanceType<ProxyServiceCtor> | null = null;
   private listeners = new Set<ProxyListener>();
+  private readonly presetsStore = new ProxyPresetsStore();
 
   constructor(
     private readonly storagePath: string,
     private readonly certDir?: string
   ) {}
+
+  listPresets(): ProxyPreset[] {
+    return this.presetsStore.list();
+  }
 
   subscribe(listener: ProxyListener): () => void {
     this.listeners.add(listener);
@@ -72,6 +77,29 @@ export class ProxyManager {
     command: string,
     payload?: Record<string, unknown>
   ): Promise<unknown> {
+    switch (command) {
+      case 'listPresets':
+        return this.presetsStore.list();
+      case 'savePreset': {
+        const preset = payload?.preset as ProxyPreset | undefined;
+        if (!preset?.name?.trim()) {
+          throw new Error('配置名称不能为空');
+        }
+        return this.presetsStore.save(preset);
+      }
+      case 'deletePreset': {
+        const id = String(payload?.id || '');
+        if (!id) throw new Error('缺少配置 id');
+        return this.presetsStore.delete(id);
+      }
+      case 'migratePresets': {
+        const items = (payload?.presets as ProxyPreset[]) || [];
+        return this.presetsStore.migrate(items);
+      }
+      default:
+        break;
+    }
+
     let svc: InstanceType<ProxyServiceCtor>;
     try {
       svc = this.getService();

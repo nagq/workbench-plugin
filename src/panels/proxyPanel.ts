@@ -136,9 +136,19 @@ function attachProxyMessages(
     webview.postMessage(message);
   });
 
+  const configDisposable = vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration('workbench.proxy.presets')) {
+      webview.postMessage({
+        type: 'presetsChanged',
+        presets: proxyManager.listPresets(),
+      });
+    }
+  });
+
   return new vscode.Disposable(() => {
     messageDisposable.dispose();
     unsub();
+    configDisposable.dispose();
   });
 }
 

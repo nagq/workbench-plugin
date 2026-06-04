@@ -1,6 +1,6 @@
 (function () {
   const vscode = acquireVsCodeApi();
-  const PRESETS_KEY = 'workbench-plugin:proxy-config-presets';
+  const LEGACY_PRESETS_KEY = 'workbench-plugin:proxy-config-presets';
 
   const $ = (id) => document.getElementById(id);
 
@@ -8,25 +8,46 @@
   const pending = new Map();
   let status = { running: false };
   let logs = [];
-  let presets = loadPresets();
+  let presets = [];
   let selectedPresetId = '';
   let toastTimer = null;
 
-  function loadPresets() {
+  function readLegacyPresets() {
     try {
       const raw = vscode.getState()?.presets;
-      if (raw) return raw;
-      const stored = localStorage.getItem(PRESETS_KEY);
+      if (raw?.length) return raw;
+      const stored = localStorage.getItem(LEGACY_PRESETS_KEY);
       return stored ? JSON.parse(stored) : [];
     } catch {
       return [];
     }
   }
 
-  function savePresets() {
-    localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
-    const state = vscode.getState() || {};
-    vscode.setState({ ...state, presets });
+  function clearLegacyPresets() {
+    try {
+      localStorage.removeItem(LEGACY_PRESETS_KEY);
+      const state = vscode.getState() || {};
+      if (state.presets) {
+        const { presets: _removed, ...rest } = state;
+        vscode.setState(rest);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function loadPresetsFromHost() {
+    const legacy = readLegacyPresets();
+    if (legacy.length) {
+      const res = await invoke('migratePresets', { presets: legacy });
+      if (res.migrated) {
+        clearLegacyPresets();
+        showToast('已迁移旧配置到用户 settings');
+      }
+      presets = res.presets || [];
+      return;
+    }
+    presets = await invoke('listPresets');
   }
 
   function invoke(command, payload) {
@@ -63,6 +84,13 @@
     }
     if (msg.type === 'log' && msg.entry) onLog(msg.entry);
     if (msg.type === 'stats' && msg.stats) onStats(msg.stats);
+    if (msg.type === 'presetsChanged') {
+      presets = msg.presets || [];
+      if (selectedPresetId && !presets.some((p) => p.id === selectedPresetId)) {
+        selectedPresetId = '';
+      }
+      renderPresetSelect();
+    }
   });
 
   function onLog(entry) {
@@ -420,7 +448,7 @@
     $('presetName').focus();
   });
 
-  $('saveDialog').addEventListener('close', () => {
+  $('saveDialog').addEventListener('close', async () => {
     if ($('saveDialog').returnValue !== 'default') return;
     const name = $('presetName').value.trim();
     if (!name) {
@@ -438,25 +466,42 @@
       viewAddress: $('viewAddress').value,
       updatedAt: new Date().toISOString(),
     };
-    presets = existing
-      ? presets.map((p) => (p.id === existing.id ? preset : p))
-      : [preset, ...presets];
-    selectedPresetId = preset.id;
-    savePresets();
-    renderPresetSelect();
-    showToast(existing ? `已更新「${name}」` : `已保存「${name}」`);
+    try {
+      presets = await invoke('savePreset', { preset });
+      selectedPresetId = preset.id;
+      if (existing && presets.length) {
+        const saved = presets.find((p) => p.name === name);
+        if (saved) selectedPresetId = saved.id;
+      }
+      renderPresetSelect();
+      showToast(existing ? `已更新「${name}」` : `已保存「${name}」`);
+    } catch (e) {
+      showToast(e.message, false);
+    }
   });
 
-  $('btnDeletePreset').addEventListener('click', () => {
+  $('btnDeletePreset').addEventListener('click', async () => {
     if (!selectedPresetId) return;
     const target = presets.find((p) => p.id === selectedPresetId);
-    presets = presets.filter((p) => p.id !== selectedPresetId);
-    selectedPresetId = '';
-    savePresets();
-    renderPresetSelect();
-    showToast(`已删除「${target?.name || ''}」`);
+    try {
+      presets = await invoke('deletePreset', { id: selectedPresetId });
+      selectedPresetId = '';
+      renderPresetSelect();
+      showToast(`已删除「${target?.name || ''}」`);
+    } catch (e) {
+      showToast(e.message, false);
+    }
   });
 
-  renderPresetSelect();
-  refresh();
+  async function init() {
+    try {
+      await loadPresetsFromHost();
+      renderPresetSelect();
+      await refresh();
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  init();
 })();

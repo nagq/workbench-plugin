@@ -28,6 +28,17 @@ export interface ProxyStatus {
   code?: string;
 }
 
+export interface ProxyPreset {
+  id: string;
+  name: string;
+  port: number;
+  captureDomain: string;
+  captureAddress: string;
+  viewDomain: string;
+  viewAddress: string;
+  updatedAt: string;
+}
+
 export interface WeworkRobot {
   key: string;
   name: string;
