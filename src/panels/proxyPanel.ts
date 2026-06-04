@@ -6,6 +6,7 @@ export class ProxyWebviewProvider implements vscode.WebviewViewProvider {
 
   private view?: vscode.WebviewView;
   private unsub?: () => void;
+  private messageDisposable?: vscode.Disposable;
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -31,30 +32,51 @@ export class ProxyWebviewProvider implements vscode.WebviewViewProvider {
       return;
     }
 
-    webviewView.webview.onDidReceiveMessage(async (msg) => {
-      const { id, command, payload } = msg as {
-        id?: string;
-        command: string;
-        payload?: Record<string, unknown>;
-      };
-      try {
-        const result = await this.proxyManager.handle(command, payload);
-        webviewView.webview.postMessage({ id, type: 'result', command, result });
-      } catch (err) {
-        webviewView.webview.postMessage({
-          id,
-          type: 'error',
-          command,
-          error: (err as Error).message,
-        });
+    this.messageDisposable?.dispose();
+    this.messageDisposable = webviewView.webview.onDidReceiveMessage(
+      async (msg) => {
+        const { id, command, payload } = msg as {
+          id?: string;
+          command: string;
+          payload?: Record<string, unknown>;
+        };
+        try {
+          let result: unknown;
+          if (command === 'openExternal' && payload?.url) {
+            await vscode.env.openExternal(
+              vscode.Uri.parse(String(payload.url))
+            );
+            result = { ok: true };
+          } else if (command === 'copyText' && payload?.text != null) {
+            await vscode.env.clipboard.writeText(String(payload.text));
+            result = { ok: true };
+          } else {
+            result = await this.proxyManager.handle(command, payload);
+          }
+          webviewView.webview.postMessage({
+            id,
+            type: 'result',
+            command,
+            result,
+          });
+        } catch (err) {
+          webviewView.webview.postMessage({
+            id,
+            type: 'error',
+            command,
+            error: (err as Error).message,
+          });
+        }
       }
-    });
+    );
 
     this.unsub = this.proxyManager.subscribe((message) => {
       webviewView.webview.postMessage(message);
     });
 
     webviewView.onDidDispose(() => {
+      this.messageDisposable?.dispose();
+      this.messageDisposable = undefined;
       this.unsub?.();
       this.unsub = undefined;
       this.view = undefined;

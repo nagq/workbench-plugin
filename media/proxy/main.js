@@ -31,16 +31,31 @@
   function invoke(command, payload) {
     const id = String(++msgId);
     return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        if (!pending.has(id)) return;
+        pending.delete(id);
+        reject(new Error('请求超时，请查看扩展宿主日志'));
+      }, 30000);
+      pending.set(id, {
+        resolve: (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        reject: (e) => {
+          clearTimeout(timer);
+          reject(e);
+        },
+      });
       vscode.postMessage({ id, command, payload });
     });
   }
 
   window.addEventListener('message', (event) => {
     const msg = event.data;
-    if (msg.id && pending.has(msg.id)) {
-      const { resolve, reject } = pending.get(msg.id);
-      pending.delete(msg.id);
+    const reqId = msg.id != null ? String(msg.id) : '';
+    if (reqId && pending.has(reqId)) {
+      const { resolve, reject } = pending.get(reqId);
+      pending.delete(reqId);
       if (msg.type === 'error') reject(new Error(msg.error));
       else resolve(msg.result);
       return;
@@ -78,6 +93,7 @@
   }
 
   function statusTagClass(code) {
+    if (!code) return 'err';
     if (code >= 200 && code < 300) return 'ok';
     if (code >= 400) return 'err';
     if (code >= 300) return 'warn';
@@ -98,6 +114,7 @@
     const bar = $('statusBar');
     const errBar = $('errorBar');
     errBar.classList.add('hidden');
+    bar.classList.remove('ok');
 
     if (!status.running) {
       bar.classList.add('hidden');
@@ -112,15 +129,38 @@
     $('btnStop').disabled = false;
     $('port').disabled = true;
 
-    const lan = (status.lanAddresses || [])
-      .map((ip) => `${ip}:${status.port}`)
-      .join('、');
+    const lanList = (status.lanAddresses || []).map((ip) => `${ip}:${status.port}`);
+    const lan = lanList.join('、');
+    const firstLan = lanList[0] || '';
     let html = `运行中 · 已处理 ${status.requestCount} 请求 · 已记录 ${status.savedCount} 条`;
-    if (lan) html += `<br/>手机代理：${lan}`;
+    if (lan) {
+      html += `<br/>手机代理：${lan}`;
+      if (firstLan) {
+        html += ` <button type="button" class="link-btn" data-copy="${escapeHtml(firstLan)}">复制</button>`;
+      }
+    }
     if (status.certUrl) {
-      html += `<br/>证书：<a href="${status.certUrl}" target="_blank" rel="noreferrer">${status.certUrl}</a>`;
+      html += `<br/>证书安装：<button type="button" class="link-btn" data-open="${escapeHtml(status.certUrl)}">${escapeHtml(status.certUrl)}</button>`;
+    }
+    if (status.certSource === 'workbench') {
+      html += `<br/><span style="opacity:.85">已复用 workbench 桌面端证书（与桌面端抓包一致）</span>`;
+    } else if (status.certSource === 'extension') {
+      html += `<br/><span style="opacity:.85">使用扩展独立证书，需在系统信任本页下载的 ca.pem（与桌面端不共用）</span>`;
     }
     bar.innerHTML = html;
+  }
+
+  function showToast(text, isOk = true) {
+    const bar = $('statusBar');
+    bar.classList.remove('hidden');
+    bar.classList.toggle('ok', isOk);
+    bar.textContent = text;
+    if (isOk) {
+      setTimeout(() => {
+        if (status.running) renderStatus();
+        else bar.classList.add('hidden');
+      }, 2000);
+    }
   }
 
   function showError(text) {
@@ -158,7 +198,7 @@
     list.innerHTML = logs
       .map((log) => {
         const tagCls = statusTagClass(log.statusCode);
-        return `<details class="log-item" open>
+        return `<details class="log-item">
           <summary>
             <span>${formatTime(log.time)}</span>
             <span class="tag">#${log.seq}</span>
@@ -201,8 +241,35 @@
     renderLogs();
   }
 
+  document.body.addEventListener('click', async (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLElement)) return;
+    const openUrl = t.getAttribute('data-open');
+    const copyText = t.getAttribute('data-copy');
+    if (openUrl) {
+      try {
+        await invoke('openExternal', { url: openUrl });
+      } catch (err) {
+        showError((err && err.message) || '无法打开链接');
+      }
+      return;
+    }
+    if (copyText) {
+      try {
+        await invoke('copyText', { text: copyText });
+        showToast('已复制', true);
+      } catch (err) {
+        showError((err && err.message) || '复制失败');
+      }
+    }
+  });
+
   $('btnStart').addEventListener('click', async () => {
     showError('');
+    const btn = $('btnStart');
+    const prevText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '启动中…';
     try {
       const res = await invoke('start', {
         port: Number($('port').value) || 8084,
@@ -211,18 +278,32 @@
       });
       if (res.error) {
         showError(res.error);
-        status = { ...res, running: false };
+        const st = await invoke('status');
+        status = { ...st, running: false, error: res.error };
       } else {
         status = res;
       }
       renderStatus();
     } catch (e) {
       showError(e.message);
+    } finally {
+      btn.textContent = prevText;
+      if (!status.running) btn.disabled = false;
     }
   });
 
   $('btnStop').addEventListener('click', async () => {
-    await invoke('stop');
+    showError('');
+    try {
+      const res = await invoke('stop');
+      if (res.error || res.ok === false) {
+        showError(res.error || '停止失败');
+      } else {
+        showToast('代理已停止', true);
+      }
+    } catch (e) {
+      showError(e.message);
+    }
     await refresh();
   });
 
@@ -232,6 +313,7 @@
     await invoke('clearLogs');
     logs = [];
     await refresh();
+    showToast('日志已清空', true);
   });
 
   $('btnApplyFilter').addEventListener('click', async () => {
@@ -240,6 +322,10 @@
       addressKeywords: $('captureAddress').value,
     });
     await refresh();
+    showToast(
+      status.running ? '抓包过滤已更新' : '过滤条件已保存，启动代理后生效',
+      true
+    );
   });
 
   $('btnFilterLogs').addEventListener('click', refresh);
@@ -266,6 +352,7 @@
       limit: 200,
     });
     renderLogs();
+    showToast(`已加载配置「${preset.name}」`, true);
   });
 
   $('btnSavePreset').addEventListener('click', () => {
@@ -295,14 +382,17 @@
     selectedPresetId = preset.id;
     savePresets();
     renderPresetSelect();
+    showToast(existing ? `已更新配置「${name}」` : `已保存配置「${name}」`, true);
   });
 
   $('btnDeletePreset').addEventListener('click', () => {
     if (!selectedPresetId) return;
+    const target = presets.find((p) => p.id === selectedPresetId);
     presets = presets.filter((p) => p.id !== selectedPresetId);
     selectedPresetId = '';
     savePresets();
     renderPresetSelect();
+    showToast(`已删除配置「${target?.name || ''}」`, true);
   });
 
   renderPresetSelect();

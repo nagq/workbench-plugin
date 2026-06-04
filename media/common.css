@@ -132,6 +132,20 @@ textarea {
   border-left-color: var(--vscode-errorForeground);
 }
 
+.link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.link-btn:hover {
+  color: var(--vscode-textLink-activeForeground);
+}
+
 .error {
   background: var(--vscode-inputValidation-errorBackground);
   color: var(--vscode-errorForeground);

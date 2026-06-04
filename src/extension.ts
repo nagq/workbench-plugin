@@ -7,8 +7,12 @@ let proxyManager: ProxyManager | undefined;
 
 export function activate(context: vscode.ExtensionContext) {
   const storagePath = context.globalStorageUri.fsPath;
+  const certDir = vscode.workspace
+    .getConfiguration('workbench')
+    .get<string>('proxy.certDir', '')
+    .trim();
 
-  proxyManager = new ProxyManager(storagePath);
+  proxyManager = new ProxyManager(storagePath, certDir || undefined);
 
   const proxyProvider = new ProxyWebviewProvider(
     context.extensionUri,

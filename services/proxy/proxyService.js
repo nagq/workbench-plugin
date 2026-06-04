@@ -4,10 +4,11 @@ const os = require('os');
 const net = require('net');
 const { normalizeHeaders, parseUrlParts } = require('./formatter');
 
-function getMitmProxy() {
-  // 延迟加载，避免扩展激活/安装时因缺少 node_modules 导致整个插件崩溃
+function getProxyClass() {
+  // 延迟加载，避免扩展激活时因缺少 node_modules 导致整个插件崩溃
   // eslint-disable-next-line global-require
-  return require('http-mitm-proxy');
+  const { Proxy } = require('http-mitm-proxy');
+  return Proxy;
 }
 
 const MAX_LOGS = 2000;
@@ -68,12 +69,49 @@ function getLanAddresses() {
   return addrs;
 }
 
+/** workbench Electron 与插件默认证书目录不同，HTTPS 需共用同一套 CA */
+function getWorkbenchCertDirs() {
+  const home = os.homedir();
+  if (process.platform === 'darwin') {
+    return [
+      path.join(home, 'Library', 'Application Support', 'Workbench', 'proxy-certs'),
+      path.join(home, 'Library', 'Application Support', '工作台', 'proxy-certs'),
+    ];
+  }
+  if (process.platform === 'win32') {
+    const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
+    return [path.join(appData, 'Workbench', 'proxy-certs')];
+  }
+  return [path.join(home, '.config', 'Workbench', 'proxy-certs')];
+}
+
+function resolveSslCaDir(baseStoragePath, overrideDir) {
+  const trimmed = overrideDir && String(overrideDir).trim();
+  if (trimmed) {
+    return { dir: path.resolve(trimmed), source: 'custom' };
+  }
+  for (const dir of getWorkbenchCertDirs()) {
+    try {
+      if (fs.existsSync(path.join(dir, 'certs', 'ca.pem'))) {
+        return { dir, source: 'workbench' };
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return {
+    dir: path.join(baseStoragePath, 'proxy-certs'),
+    source: 'extension',
+  };
+}
+
 class ProxyService {
   /**
-   * @param {{ storagePath: string, onLog?: (entry: object) => void, onStats?: (stats: object) => void }} options
+   * @param {{ storagePath: string, certDir?: string, onLog?: (entry: object) => void, onStats?: (stats: object) => void }} options
    */
   constructor(options = {}) {
     this.storagePath = options.storagePath || os.tmpdir();
+    this.certDirOverride = options.certDir || '';
     this.onLog = options.onLog || (() => {});
     this.onStats = options.onStats || (() => {});
     this.proxy = null;
@@ -86,6 +124,16 @@ class ProxyService {
     this.logs = [];
     this.caCertPath = '';
     this.sslCaDir = '';
+    this.certSource = 'extension';
+  }
+
+  _safeRequestUrl(ctx) {
+    if (!ctx?.clientToProxyRequest) return '';
+    try {
+      return this._getRequestUrl(ctx);
+    } catch {
+      return '';
+    }
   }
 
   matchUrl(url) {
@@ -187,6 +235,8 @@ class ProxyService {
       caCertPath: this.caCertPath,
       certUrl: this.running ? `http://127.0.0.1:${this.port}/` : '',
       lanAddresses: getLanAddresses(),
+      sslCaDir: this.sslCaDir,
+      certSource: this.certSource,
     };
   }
 
@@ -264,8 +314,33 @@ class ProxyService {
 
   _attachHandlers(proxy) {
     const self = this;
+    const ProxyClass = getProxyClass();
 
-    proxy.use(getMitmProxy().Proxy.gunzip);
+    proxy.use(ProxyClass.gunzip);
+
+    proxy.onError((ctx, err, errorKind) => {
+      try {
+        const url =
+          self._safeRequestUrl(ctx) ||
+          `http://proxy-error.local/${errorKind || 'ERROR'}`;
+        if (!self.matchUrl(url)) return;
+        self.appendLog({
+          method: ctx?.clientToProxyRequest?.method || 'ERR',
+          url,
+          statusCode: 0,
+          requestHeaders: normalizeHeaders(
+            ctx?.clientToProxyRequest?.headers
+          ),
+          responseHeaders: {
+            'X-Proxy-Error': String(errorKind || 'ERROR'),
+          },
+          requestBody: ctx ? self._getRequestBody(ctx) : '',
+          responseBody: err?.message || String(err),
+        });
+      } catch (e) {
+        console.error('[proxy] onError log failed:', e.message);
+      }
+    });
 
     proxy.onRequest((ctx, callback) => {
       ctx._reqChunks = [];
@@ -301,7 +376,7 @@ class ProxyService {
           self.appendLog({
             method: innerCtx.clientToProxyRequest.method,
             url,
-            statusCode: innerCtx.serverToProxyResponse.statusCode,
+            statusCode: innerCtx.serverToProxyResponse?.statusCode || 0,
             requestHeaders: normalizeHeaders(
               innerCtx.clientToProxyRequest.headers
             ),
@@ -345,10 +420,13 @@ class ProxyService {
       throw e;
     }
 
-    this.sslCaDir = path.join(this.storagePath, 'proxy-certs');
+    const resolved = resolveSslCaDir(this.storagePath, this.certDirOverride);
+    this.sslCaDir = resolved.dir;
+    this.certSource = resolved.source;
     fs.mkdirSync(this.sslCaDir, { recursive: true });
 
-    this.proxy = new getMitmProxy().Proxy();
+    const ProxyClass = getProxyClass();
+    this.proxy = new ProxyClass();
     this._attachHandlers(this.proxy);
     this.requestCount = 0;
 

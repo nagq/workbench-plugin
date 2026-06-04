@@ -58,6 +58,26 @@ code --uninstall-extension workbench.workbench-tools
 
 活动栏曾验证可用的配置：单文件 `icon.svg` + 路径字符串，不要用 `icon.png` 或 `{ light, dark }` 对象。
 
+## 与 workbench 代理功能对照
+
+| 能力 | workbench (Electron) | 插件 (VS Code) |
+|------|----------------------|----------------|
+| MITM 抓包 / 过滤 / 日志 | `services/proxy/proxyService.js` 同源逻辑 | 一致（证书目录在 `globalStorage`） |
+| 实时日志推送 | IPC `proxy:log` / `proxy:stats` | Webview `postMessage` |
+| 配置预设 | `localStorage` key `workbench:proxy-config-presets` | `workbench-plugin:proxy-config-presets`（不互通） |
+| 证书页 / 外链 | `<a href>` 直接打开 | 经 `openExternal` 用系统浏览器打开 |
+| MITM 证书目录 | `userData/proxy-certs` | 优先复用桌面端 `Workbench/proxy-certs`，否则扩展目录 |
+| 代理失败日志 | 控制台 | `onError` 写入列表（status `0`） |
+| 复制手机代理 | 有 | 有（复制按钮） |
+| 操作提示 | antd `message` | 状态条 `showToast` |
+
+### HTTPS 抓包失败排查
+
+1. **不要同时**运行 workbench 桌面端与插件代理（同端口 8084 会冲突）。
+2. 插件会**自动复用** macOS 上 `~/Library/Application Support/Workbench/proxy-certs` 的证书；若仅装过桌面端证书，插件应能直接抓 HTTPS。
+3. 若仍失败：设置 `workbench.proxy.certDir` 指向桌面端 `proxy-certs` 目录，或重新在证书页安装 ca.pem 并系统信任。
+4. 列表中出现 **status 0** 的条目为代理层错误，展开 Response Body 查看原因。
+
 ## 目录结构
 
 ```

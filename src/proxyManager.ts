@@ -3,6 +3,7 @@ import type { ProxyLogEntry, ProxyStatus } from './types';
 
 type ProxyServiceCtor = new (opts: {
   storagePath: string;
+  certDir?: string;
   onLog?: (entry: ProxyLogEntry) => void;
   onStats?: (stats: { requestCount: number; savedCount: number }) => void;
 }) => {
@@ -38,7 +39,10 @@ export class ProxyManager {
   private service: InstanceType<ProxyServiceCtor> | null = null;
   private listeners = new Set<ProxyListener>();
 
-  constructor(private readonly storagePath: string) {}
+  constructor(
+    private readonly storagePath: string,
+    private readonly certDir?: string
+  ) {}
 
   subscribe(listener: ProxyListener): () => void {
     this.listeners.add(listener);
@@ -56,9 +60,10 @@ export class ProxyManager {
       const ProxyService = loadProxyServiceCtor();
       this.service = new ProxyService({
         storagePath: this.storagePath,
+        certDir: this.certDir,
         onLog: (entry: ProxyLogEntry) => this.emit({ type: 'log', entry }),
         onStats: (stats) => this.emit({ type: 'stats', stats }),
-      });
+      } as ConstructorParameters<ProxyServiceCtor>[0]);
     }
     return this.service;
   }

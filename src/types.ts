@@ -22,6 +22,8 @@ export interface ProxyStatus {
   caCertPath: string;
   certUrl: string;
   lanAddresses: string[];
+  sslCaDir?: string;
+  certSource?: 'workbench' | 'extension' | 'custom';
   error?: string;
   code?: string;
 }
