@@ -1,9 +1,12 @@
 import * as vscode from 'vscode';
 import { ProxyManager } from './proxyManager';
-import { ProxyWebviewProvider } from './panels/proxyPanel';
-import { WeworkWebviewProvider } from './panels/weworkPanel';
+import { openProxyPanel } from './panels/proxyPanel';
+import { openWeworkPanel } from './panels/weworkPanel';
+import { PanelRegistry } from './panels/panelRegistry';
+import { registerMenuTree } from './views/menuTree';
 
 let proxyManager: ProxyManager | undefined;
+let panelRegistry: PanelRegistry | undefined;
 
 export function activate(context: vscode.ExtensionContext) {
   const storagePath = context.globalStorageUri.fsPath;
@@ -13,36 +16,30 @@ export function activate(context: vscode.ExtensionContext) {
     .trim();
 
   proxyManager = new ProxyManager(storagePath, certDir || undefined);
+  panelRegistry = new PanelRegistry();
 
-  const proxyProvider = new ProxyWebviewProvider(
-    context.extensionUri,
-    proxyManager
-  );
-  const weworkProvider = new WeworkWebviewProvider(context.extensionUri);
-
-  const webviewOptions = { retainContextWhenHidden: true };
+  registerMenuTree(context);
 
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(
-      ProxyWebviewProvider.viewType,
-      proxyProvider,
-      { webviewOptions }
-    ),
-    vscode.window.registerWebviewViewProvider(
-      WeworkWebviewProvider.viewType,
-      weworkProvider,
-      { webviewOptions }
-    ),
-    vscode.commands.registerCommand('workbench.openProxy', async () => {
-      await vscode.commands.executeCommand('workbench.proxyView.focus');
+    vscode.commands.registerCommand('workbench.openProxy', () => {
+      if (!proxyManager || !panelRegistry) return;
+      openProxyPanel(context, panelRegistry, proxyManager);
     }),
-    vscode.commands.registerCommand('workbench.openWework', async () => {
-      await vscode.commands.executeCommand('workbench.weworkView.focus');
-    })
+    vscode.commands.registerCommand('workbench.openWework', () => {
+      if (!panelRegistry) return;
+      openWeworkPanel(context, panelRegistry);
+    }),
+    {
+      dispose: () => {
+        panelRegistry?.disposeAll();
+      },
+    }
   );
 }
 
 export async function deactivate() {
+  panelRegistry?.disposeAll();
+  panelRegistry = undefined;
   await proxyManager?.dispose();
   proxyManager = undefined;
 }

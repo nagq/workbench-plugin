@@ -24,12 +24,14 @@
       {
         "command": "workbench.openProxy",
         "title": "打开 HTTP 代理",
-        "category": "工作台"
+        "category": "工作台",
+        "icon": "$(globe)"
       },
       {
         "command": "workbench.openWework",
         "title": "打开企微机器人",
-        "category": "工作台"
+        "category": "工作台",
+        "icon": "$(comment)"
       }
     ],
     "viewsContainers": {
@@ -44,16 +46,20 @@
     "views": {
       "workbench": [
         {
-          "type": "webview",
-          "id": "workbench.proxyView",
-          "name": "HTTP 代理"
-        },
-        {
-          "type": "webview",
-          "id": "workbench.weworkView",
-          "name": "企微机器人"
+          "id": "menu",
+          "name": "功能清单"
         }
       ]
+    },
+    "configuration": {
+      "title": "工作台工具",
+      "properties": {
+        "workbench.proxy.certDir": {
+          "type": "string",
+          "default": "",
+          "description": "MITM 证书目录（proxy-certs 文件夹路径）。留空则优先复用 workbench 桌面端证书。"
+        }
+      }
     }
   },
   "scripts": {

@@ -1,101 +1,26 @@
 import * as vscode from 'vscode';
 import { ProxyManager } from '../proxyManager';
+import { getNonce } from '../utils/webview';
+import { PanelRegistry } from './panelRegistry';
 
-export class ProxyWebviewProvider implements vscode.WebviewViewProvider {
-  public static readonly viewType = 'workbench.proxyView';
+export const PROXY_PANEL_KEY = 'workbench.proxyPanel';
 
-  private view?: vscode.WebviewView;
-  private unsub?: () => void;
-  private messageDisposable?: vscode.Disposable;
+function getProxyHtml(
+  webview: vscode.Webview,
+  extensionUri: vscode.Uri
+): string {
+  const styleUri = webview.asWebviewUri(
+    vscode.Uri.joinPath(extensionUri, 'media', 'common.css')
+  );
+  const proxyStyleUri = webview.asWebviewUri(
+    vscode.Uri.joinPath(extensionUri, 'media', 'proxy', 'proxy.css')
+  );
+  const scriptUri = webview.asWebviewUri(
+    vscode.Uri.joinPath(extensionUri, 'media', 'proxy', 'main.js')
+  );
+  const nonce = getNonce();
 
-  constructor(
-    private readonly extensionUri: vscode.Uri,
-    private readonly proxyManager: ProxyManager
-  ) {}
-
-  resolveWebviewView(
-    webviewView: vscode.WebviewView,
-    _context: vscode.WebviewViewResolveContext,
-    _token: vscode.CancellationToken
-  ): void {
-    this.view = webviewView;
-    webviewView.webview.options = {
-      enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media')],
-    };
-
-    try {
-      webviewView.webview.html = this.getHtml(webviewView.webview);
-    } catch (err) {
-      const msg = (err as Error).message || String(err);
-      webviewView.webview.html = `<!DOCTYPE html><body style="padding:16px;font-family:var(--vscode-font-family);color:var(--vscode-errorForeground)">HTTP 代理界面加载失败：${msg}</body>`;
-      return;
-    }
-
-    this.messageDisposable?.dispose();
-    this.messageDisposable = webviewView.webview.onDidReceiveMessage(
-      async (msg) => {
-        const { id, command, payload } = msg as {
-          id?: string;
-          command: string;
-          payload?: Record<string, unknown>;
-        };
-        try {
-          let result: unknown;
-          if (command === 'openExternal' && payload?.url) {
-            await vscode.env.openExternal(
-              vscode.Uri.parse(String(payload.url))
-            );
-            result = { ok: true };
-          } else if (command === 'copyText' && payload?.text != null) {
-            await vscode.env.clipboard.writeText(String(payload.text));
-            result = { ok: true };
-          } else {
-            result = await this.proxyManager.handle(command, payload);
-          }
-          webviewView.webview.postMessage({
-            id,
-            type: 'result',
-            command,
-            result,
-          });
-        } catch (err) {
-          webviewView.webview.postMessage({
-            id,
-            type: 'error',
-            command,
-            error: (err as Error).message,
-          });
-        }
-      }
-    );
-
-    this.unsub = this.proxyManager.subscribe((message) => {
-      webviewView.webview.postMessage(message);
-    });
-
-    webviewView.onDidDispose(() => {
-      this.messageDisposable?.dispose();
-      this.messageDisposable = undefined;
-      this.unsub?.();
-      this.unsub = undefined;
-      this.view = undefined;
-    });
-  }
-
-  private getHtml(webview: vscode.Webview): string {
-    const styleUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.extensionUri, 'media', 'common.css')
-    );
-    const proxyStyleUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.extensionUri, 'media', 'proxy', 'proxy.css')
-    );
-    const scriptUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.extensionUri, 'media', 'proxy', 'main.js')
-    );
-    const nonce = getNonce();
-
-    return `<!DOCTYPE html>
+  return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
@@ -117,14 +42,12 @@ export class ProxyWebviewProvider implements vscode.WebviewViewProvider {
         <button type="button" id="btnClear">清空日志</button>
       </div>
     </div>
-
     <div class="proxy-section proxy-preset-row">
       <span class="proxy-section-title">配置</span>
       <select id="presetSelect"><option value="">加载已保存配置</option></select>
       <button type="button" id="btnSavePreset">保存配置</button>
       <button type="button" class="danger" id="btnDeletePreset" disabled>删除</button>
     </div>
-
     <div class="proxy-section">
       <span class="proxy-section-title">抓包过滤</span>
       <div class="filter-row">
@@ -139,7 +62,6 @@ export class ProxyWebviewProvider implements vscode.WebviewViewProvider {
         <button type="button" id="btnApplyFilter">保存过滤条件</button>
       </div>
     </div>
-
     <div class="proxy-section">
       <span class="proxy-section-title">查看过滤</span>
       <div class="filter-row">
@@ -154,18 +76,15 @@ export class ProxyWebviewProvider implements vscode.WebviewViewProvider {
         <button type="button" id="btnFilterLogs">筛选</button>
       </div>
     </div>
-
     <div id="statusBar" class="status hidden"></div>
     <div id="errorBar" class="error hidden"></div>
   </header>
-
   <div class="log-header">
     <span>请求日志 <strong id="logCount">0</strong> 条</span>
     <span id="logHint">启动代理后显示抓包记录</span>
   </div>
   <main id="logList" class="log-list"></main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
   <dialog id="saveDialog">
     <form method="dialog">
       <p>将保存端口、抓包过滤与查看过滤条件</p>
@@ -179,15 +98,73 @@ export class ProxyWebviewProvider implements vscode.WebviewViewProvider {
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
-  }
 }
 
-function getNonce() {
-  let text = '';
-  const possible =
-    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  for (let i = 0; i < 32; i++) {
-    text += possible.charAt(Math.floor(Math.random() * possible.length));
-  }
-  return text;
+function attachProxyMessages(
+  webview: vscode.Webview,
+  proxyManager: ProxyManager
+): vscode.Disposable {
+  const messageDisposable = webview.onDidReceiveMessage(async (msg) => {
+    const { id, command, payload } = msg as {
+      id?: string;
+      command: string;
+      payload?: Record<string, unknown>;
+    };
+    try {
+      let result: unknown;
+      if (command === 'openExternal' && payload?.url) {
+        await vscode.env.openExternal(vscode.Uri.parse(String(payload.url)));
+        result = { ok: true };
+      } else if (command === 'copyText' && payload?.text != null) {
+        await vscode.env.clipboard.writeText(String(payload.text));
+        result = { ok: true };
+      } else {
+        result = await proxyManager.handle(command, payload);
+      }
+      webview.postMessage({ id, type: 'result', command, result });
+    } catch (err) {
+      webview.postMessage({
+        id,
+        type: 'error',
+        command,
+        error: (err as Error).message,
+      });
+    }
+  });
+
+  const unsub = proxyManager.subscribe((message) => {
+    webview.postMessage(message);
+  });
+
+  return new vscode.Disposable(() => {
+    messageDisposable.dispose();
+    unsub();
+  });
+}
+
+export function openProxyPanel(
+  context: vscode.ExtensionContext,
+  registry: PanelRegistry,
+  proxyManager: ProxyManager
+): void {
+  registry.open(PROXY_PANEL_KEY, () => {
+    const panel = vscode.window.createWebviewPanel(
+      PROXY_PANEL_KEY,
+      'HTTP 代理',
+      vscode.ViewColumn.One,
+      {
+        enableScripts: true,
+        retainContextWhenHidden: true,
+        localResourceRoots: [
+          vscode.Uri.joinPath(context.extensionUri, 'media'),
+        ],
+      }
+    );
+
+    panel.webview.html = getProxyHtml(panel.webview, context.extensionUri);
+    const disposable = attachProxyMessages(panel.webview, proxyManager);
+    panel.onDidDispose(() => disposable.dispose());
+
+    return panel;
+  });
 }

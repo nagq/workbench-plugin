@@ -58,6 +58,12 @@ code --uninstall-extension workbench.workbench-tools
 
 活动栏曾验证可用的配置：单文件 `icon.svg` + 路径字符串，不要用 `icon.png` 或 `{ light, dark }` 对象。
 
+## 架构（0.2.0+）
+
+- **侧边栏**：TreeView 功能菜单（view id: `menu`）
+- **工作区**：`WebviewPanel` Tab 展示详情（单例 reveal，关 Tab 不停代理）
+- **服务层**：`ProxyManager` / `robotService` 在扩展宿主单例运行
+
 ## 与 workbench 代理功能对照
 
 | 能力 | workbench (Electron) | 插件 (VS Code) |
