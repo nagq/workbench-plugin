@@ -1,0 +1,193 @@
+/* HTTP 代理面板专用样式 */
+
+.proxy-panel {
+  font-size: 12px;
+}
+
+.proxy-toolbar {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.proxy-section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.proxy-section-title {
+  width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vscode-descriptionForeground);
+  letter-spacing: 0.02em;
+}
+
+.proxy-port {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.proxy-port input {
+  width: 72px;
+}
+
+.proxy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.proxy-preset-row select {
+  flex: 1;
+  min-width: 120px;
+  max-width: 220px;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+.filter-field {
+  display: inline-flex;
+  align-items: stretch;
+  flex: 1 1 200px;
+  max-width: 280px;
+  min-width: 160px;
+}
+
+.filter-field .filter-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 76px;
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-right: none;
+  border-radius: 2px 0 0 2px;
+  white-space: nowrap;
+}
+
+.filter-field input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0 2px 2px 0;
+}
+
+.log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.log-header strong {
+  color: var(--vscode-foreground);
+  font-weight: 600;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 4px;
+  font-size: 12px;
+  background: var(--vscode-notifications-background, #252526);
+  border: 1px solid var(--vscode-panel-border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.toast.show {
+  opacity: 1;
+}
+
+.toast.ok {
+  border-left: 3px solid var(--vscode-testing-iconPassed, #89d185);
+}
+
+.toast.err {
+  border-left: 3px solid var(--vscode-errorForeground);
+}
+
+button.is-loading {
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.log-item summary::before {
+  content: '▸';
+  flex-shrink: 0;
+  width: 12px;
+  color: var(--vscode-descriptionForeground);
+  transition: transform 0.15s ease;
+}
+
+.log-item[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.log-item .body details summary {
+  cursor: pointer;
+  padding: 4px 0;
+  color: var(--vscode-textLink-foreground);
+  font-size: 11px;
+}
+
+.log-item .body details summary::before {
+  content: none;
+}
+
+.log-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-descriptionForeground);
+}
+
+.url-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.url-row .url {
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+  color: var(--vscode-descriptionForeground);
+}
+
+.cert-hint {
+  opacity: 0.85;
+  font-size: 11px;
+}

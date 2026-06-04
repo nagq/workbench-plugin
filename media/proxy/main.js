@@ -10,6 +10,7 @@
   let logs = [];
   let presets = loadPresets();
   let selectedPresetId = '';
+  let toastTimer = null;
 
   function loadPresets() {
     try {
@@ -110,17 +111,59 @@
     }
   }
 
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function updateApplyFilterLabel() {
+    $('btnApplyFilter').textContent = status.running ? '应用抓包过滤' : '保存过滤条件';
+  }
+
+  function setBusy(ids, busy) {
+    for (const id of ids) {
+      const el = $(id);
+      if (!el) continue;
+      el.disabled = busy;
+      el.classList.toggle('is-loading', busy);
+    }
+  }
+
+  function showToast(text, isOk = true) {
+    const el = $('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.className = `toast show ${isOk ? 'ok' : 'err'}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function showError(text) {
+    const errBar = $('errorBar');
+    if (!text) {
+      errBar.classList.add('hidden');
+      return;
+    }
+    errBar.textContent = text;
+    errBar.classList.remove('hidden');
+  }
+
   function renderStatus() {
     const bar = $('statusBar');
     const errBar = $('errorBar');
-    errBar.classList.add('hidden');
+    if (errBar) errBar.classList.add('hidden');
     bar.classList.remove('ok');
+
+    updateApplyFilterLabel();
 
     if (!status.running) {
       bar.classList.add('hidden');
       $('btnStart').disabled = false;
       $('btnStop').disabled = true;
       $('port').disabled = false;
+      $('logHint').textContent = '启动代理后显示抓包记录';
       return;
     }
 
@@ -128,6 +171,7 @@
     $('btnStart').disabled = true;
     $('btnStop').disabled = false;
     $('port').disabled = true;
+    $('logHint').textContent = '等待匹配流量…';
 
     const lanList = (status.lanAddresses || []).map((ip) => `${ip}:${status.port}`);
     const lan = lanList.join('、');
@@ -140,37 +184,14 @@
       }
     }
     if (status.certUrl) {
-      html += `<br/>证书安装：<button type="button" class="link-btn" data-open="${escapeHtml(status.certUrl)}">${escapeHtml(status.certUrl)}</button>`;
+      html += `<br/>证书安装：<button type="button" class="link-btn" data-open="${escapeHtml(status.certUrl)}">打开证书页</button>`;
     }
     if (status.certSource === 'workbench') {
-      html += `<br/><span style="opacity:.85">已复用 workbench 桌面端证书（与桌面端抓包一致）</span>`;
+      html += `<br/><span class="cert-hint">已复用 workbench 桌面端证书</span>`;
     } else if (status.certSource === 'extension') {
-      html += `<br/><span style="opacity:.85">使用扩展独立证书，需在系统信任本页下载的 ca.pem（与桌面端不共用）</span>`;
+      html += `<br/><span class="cert-hint">使用扩展独立证书，需安装并信任 ca.pem</span>`;
     }
     bar.innerHTML = html;
-  }
-
-  function showToast(text, isOk = true) {
-    const bar = $('statusBar');
-    bar.classList.remove('hidden');
-    bar.classList.toggle('ok', isOk);
-    bar.textContent = text;
-    if (isOk) {
-      setTimeout(() => {
-        if (status.running) renderStatus();
-        else bar.classList.add('hidden');
-      }, 2000);
-    }
-  }
-
-  function showError(text) {
-    const errBar = $('errorBar');
-    if (!text) {
-      errBar.classList.add('hidden');
-      return;
-    }
-    errBar.textContent = text;
-    errBar.classList.remove('hidden');
   }
 
   function renderPresetSelect() {
@@ -188,6 +209,8 @@
 
   function renderLogs() {
     const list = $('logList');
+    $('logCount').textContent = String(logs.length);
+
     if (!logs.length) {
       list.innerHTML = `<div class="empty">${
         status.running ? '等待抓包流量…' : '启动代理后，匹配的请求将显示在这里'
@@ -198,16 +221,20 @@
     list.innerHTML = logs
       .map((log) => {
         const tagCls = statusTagClass(log.statusCode);
+        const codeLabel = log.statusCode || 'ERR';
         return `<details class="log-item">
           <summary>
             <span>${formatTime(log.time)}</span>
             <span class="tag">#${log.seq}</span>
-            <span class="tag ${tagCls}">${log.statusCode}</span>
-            <strong>${log.method}</strong>
-            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--vscode-descriptionForeground)">${log.hostname}${log.path}</span>
+            <span class="tag ${tagCls}">${codeLabel}</span>
+            <strong>${escapeHtml(log.method)}</strong>
+            <span class="log-path">${escapeHtml(log.hostname + log.path)}</span>
           </summary>
           <div class="body">
-            <div class="url">${log.url}</div>
+            <div class="url-row">
+              <span class="url">${escapeHtml(log.url)}</span>
+              <button type="button" class="link-btn" data-copy="${escapeHtml(log.url)}">复制 URL</button>
+            </div>
             <details><summary>Request Headers</summary><pre>${escapeHtml(JSON.stringify(log.requestHeaders, null, 2))}</pre></details>
             <details><summary>Request Body</summary><pre>${escapeHtml(formatBody(log.requestBody))}</pre></details>
             <details><summary>Response Headers</summary><pre>${escapeHtml(JSON.stringify(log.responseHeaders, null, 2))}</pre></details>
@@ -218,27 +245,27 @@
       .join('');
   }
 
-  function escapeHtml(s) {
-    return String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-  }
-
   async function refresh() {
-    status = await invoke('status');
-    if (status.running) {
-      $('port').value = status.port;
-      $('captureDomain').value = (status.domainKeywords || []).join(', ');
-      $('captureAddress').value = (status.addressKeywords || []).join(', ');
+    setBusy(['btnRefresh'], true);
+    try {
+      status = await invoke('status');
+      if (status.running) {
+        $('port').value = status.port;
+        $('captureDomain').value = (status.domainKeywords || []).join(', ');
+        $('captureAddress').value = (status.addressKeywords || []).join(', ');
+      }
+      renderStatus();
+      logs = await invoke('getLogs', {
+        domain: $('viewDomain').value.trim() || undefined,
+        address: $('viewAddress').value.trim() || undefined,
+        limit: 200,
+      });
+      renderLogs();
+    } catch (e) {
+      showError(e.message);
+    } finally {
+      setBusy(['btnRefresh'], false);
     }
-    renderStatus();
-    logs = await invoke('getLogs', {
-      domain: $('viewDomain').value.trim() || undefined,
-      address: $('viewAddress').value.trim() || undefined,
-      limit: 200,
-    });
-    renderLogs();
   }
 
   document.body.addEventListener('click', async (e) => {
@@ -247,6 +274,7 @@
     const openUrl = t.getAttribute('data-open');
     const copyText = t.getAttribute('data-copy');
     if (openUrl) {
+      e.preventDefault();
       try {
         await invoke('openExternal', { url: openUrl });
       } catch (err) {
@@ -255,9 +283,10 @@
       return;
     }
     if (copyText) {
+      e.preventDefault();
       try {
         await invoke('copyText', { text: copyText });
-        showToast('已复制', true);
+        showToast('已复制');
       } catch (err) {
         showError((err && err.message) || '复制失败');
       }
@@ -280,12 +309,15 @@
         showError(res.error);
         const st = await invoke('status');
         status = { ...st, running: false, error: res.error };
+        showToast(res.error, false);
       } else {
         status = res;
+        showToast(`代理已启动，端口 ${res.port}`);
       }
       renderStatus();
     } catch (e) {
       showError(e.message);
+      showToast(e.message, false);
     } finally {
       btn.textContent = prevText;
       if (!status.running) btn.disabled = false;
@@ -294,41 +326,67 @@
 
   $('btnStop').addEventListener('click', async () => {
     showError('');
+    const btn = $('btnStop');
+    const prev = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '停止中…';
     try {
       const res = await invoke('stop');
       if (res.error || res.ok === false) {
         showError(res.error || '停止失败');
+        showToast(res.error || '停止失败', false);
       } else {
-        showToast('代理已停止', true);
+        showToast('代理已停止');
       }
     } catch (e) {
       showError(e.message);
+    } finally {
+      btn.textContent = prev;
+      await refresh();
     }
-    await refresh();
   });
 
   $('btnRefresh').addEventListener('click', refresh);
 
   $('btnClear').addEventListener('click', async () => {
-    await invoke('clearLogs');
-    logs = [];
-    await refresh();
-    showToast('日志已清空', true);
+    setBusy(['btnClear'], true);
+    try {
+      await invoke('clearLogs');
+      logs = [];
+      await refresh();
+      showToast('日志已清空');
+    } finally {
+      setBusy(['btnClear'], false);
+    }
   });
 
   $('btnApplyFilter').addEventListener('click', async () => {
-    await invoke('updateFilter', {
-      domainKeywords: $('captureDomain').value,
-      addressKeywords: $('captureAddress').value,
-    });
-    await refresh();
-    showToast(
-      status.running ? '抓包过滤已更新' : '过滤条件已保存，启动代理后生效',
-      true
-    );
+    setBusy(['btnApplyFilter'], true);
+    try {
+      await invoke('updateFilter', {
+        domainKeywords: $('captureDomain').value,
+        addressKeywords: $('captureAddress').value,
+      });
+      await refresh();
+      showToast(status.running ? '抓包过滤已更新' : '过滤条件已保存，启动后生效');
+    } finally {
+      setBusy(['btnApplyFilter'], false);
+    }
   });
 
   $('btnFilterLogs').addEventListener('click', refresh);
+
+  for (const id of ['viewDomain', 'viewAddress']) {
+    $(id).addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') refresh();
+    });
+  }
+
+  for (const id of ['captureDomain', 'captureAddress']) {
+    $(id).addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') $('btnApplyFilter').click();
+    });
+  }
 
   $('presetSelect').addEventListener('change', async (e) => {
     const id = e.target.value;
@@ -352,19 +410,23 @@
       limit: 200,
     });
     renderLogs();
-    showToast(`已加载配置「${preset.name}」`, true);
+    showToast(`已加载「${preset.name}」`);
   });
 
   $('btnSavePreset').addEventListener('click', () => {
     const current = presets.find((p) => p.id === selectedPresetId);
     $('presetName').value = current?.name || '';
     $('saveDialog').showModal();
+    $('presetName').focus();
   });
 
   $('saveDialog').addEventListener('close', () => {
     if ($('saveDialog').returnValue !== 'default') return;
     const name = $('presetName').value.trim();
-    if (!name) return;
+    if (!name) {
+      showToast('请输入配置名称', false);
+      return;
+    }
     const existing = presets.find((p) => p.name === name);
     const preset = {
       id: existing?.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -382,7 +444,7 @@
     selectedPresetId = preset.id;
     savePresets();
     renderPresetSelect();
-    showToast(existing ? `已更新配置「${name}」` : `已保存配置「${name}」`, true);
+    showToast(existing ? `已更新「${name}」` : `已保存「${name}」`);
   });
 
   $('btnDeletePreset').addEventListener('click', () => {
@@ -392,7 +454,7 @@
     selectedPresetId = '';
     savePresets();
     renderPresetSelect();
-    showToast(`已删除配置「${target?.name || ''}」`, true);
+    showToast(`已删除「${target?.name || ''}」`);
   });
 
   renderPresetSelect();
