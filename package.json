@@ -46,8 +46,8 @@
     "views": {
       "workbench": [
         {
-          "id": "menu",
-          "name": "功能清单"
+          "id": "tools",
+          "name": "工具"
         }
       ]
     },

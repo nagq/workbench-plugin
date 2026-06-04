@@ -99,7 +99,7 @@ code --uninstall-extension workbench.workbench-tools
 
 ## 架构（0.2.0+）
 
-- **侧边栏**：TreeView 功能菜单（view id: `menu`）
+- **侧边栏**：TreeView 功能菜单（view id: `tools`）
 - **工作区**：`WebviewPanel` Tab 展示详情（单例 reveal，关 Tab 不停代理）
 - **服务层**：`ProxyManager` / `robotService` 在扩展宿主单例运行
 

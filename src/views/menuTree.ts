@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 
-export const MENU_VIEW_ID = 'menu';
+export const TOOLS_VIEW_ID = 'tools';
 
 type MenuEntry = {
   id: string;
@@ -53,6 +53,6 @@ class MenuTreeProvider implements vscode.TreeDataProvider<MenuEntry> {
 export function registerMenuTree(context: vscode.ExtensionContext): void {
   const provider = new MenuTreeProvider();
   context.subscriptions.push(
-    vscode.window.registerTreeDataProvider(MENU_VIEW_ID, provider)
+    vscode.window.registerTreeDataProvider(TOOLS_VIEW_ID, provider)
   );
 }
