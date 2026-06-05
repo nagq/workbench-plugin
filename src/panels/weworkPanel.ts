@@ -90,7 +90,13 @@ function attachWeworkMessages(webview: vscode.Webview): vscode.Disposable {
     };
     try {
       let result: unknown;
-      if (command === 'listRobots') {
+      if (command === 'ready') {
+        webview.postMessage({
+          type: 'robotsChanged',
+          robots: robotsStore.list(),
+        });
+        return;
+      } else if (command === 'listRobots') {
         result = robotsStore.list();
       } else if (command === 'addRobot') {
         result = await robotsStore.add({
@@ -151,9 +157,9 @@ export function openWeworkPanel(
       }
     );
 
-    panel.webview.html = getWeworkHtml(panel.webview, context.extensionUri);
     const disposable = attachWeworkMessages(panel.webview);
     panel.onDidDispose(() => disposable.dispose());
+    panel.webview.html = getWeworkHtml(panel.webview, context.extensionUri);
 
     return panel;
   });

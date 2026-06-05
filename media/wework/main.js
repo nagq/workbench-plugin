@@ -118,7 +118,12 @@
   }
 
   async function loadRobots() {
-    robots = await invoke('listRobots');
+    try {
+      robots = await invoke('listRobots');
+    } catch (e) {
+      robots = [];
+      showResult(false, `加载机器人失败：${e.message}`);
+    }
     renderRobotSelect();
   }
 
@@ -203,6 +208,7 @@
   async function init() {
     $('content').value = loadDraft();
     $('content').addEventListener('input', (e) => saveDraft(e.target.value));
+    vscode.postMessage({ command: 'ready' });
     await loadRobots();
   }
 
