@@ -1,40 +1,5 @@
 import * as vscode from 'vscode';
-
-export const TOOLS_VIEW_ID = 'tools';
-
-type MenuEntry = {
-  id: string;
-  label: string;
-  command: string;
-  icon: string;
-};
-
-const ENTRIES: MenuEntry[] = [
-  {
-    id: 'proxy',
-    label: 'HTTP 代理',
-    command: 'workbench.openProxy',
-    icon: 'globe',
-  },
-  {
-    id: 'wework',
-    label: '企微机器人',
-    command: 'workbench.openWework',
-    icon: 'comment',
-  },
-  {
-    id: 'memberIds',
-    label: '家人身份证号生成',
-    command: 'workbench.openMemberIds',
-    icon: 'organization',
-  },
-  {
-    id: 'ids',
-    label: '身份证号生成',
-    command: 'workbench.openIds',
-    icon: 'person',
-  },
-];
+import { MENU_VIEWS, type MenuEntry } from './menuEntries';
 
 class MenuTreeProvider implements vscode.TreeDataProvider<MenuEntry> {
   private readonly _onDidChangeTreeData = new vscode.EventEmitter<
@@ -42,6 +7,8 @@ class MenuTreeProvider implements vscode.TreeDataProvider<MenuEntry> {
   >();
 
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
+
+  constructor(private readonly entries: MenuEntry[]) {}
 
   getTreeItem(entry: MenuEntry): vscode.TreeItem {
     const item = new vscode.TreeItem(
@@ -58,13 +25,23 @@ class MenuTreeProvider implements vscode.TreeDataProvider<MenuEntry> {
   }
 
   getChildren(): MenuEntry[] {
-    return ENTRIES;
+    return this.entries;
   }
 }
 
-export function registerMenuTree(context: vscode.ExtensionContext): void {
-  const provider = new MenuTreeProvider();
+function registerTree(
+  context: vscode.ExtensionContext,
+  viewId: string,
+  entries: MenuEntry[]
+): void {
+  const provider = new MenuTreeProvider(entries);
   context.subscriptions.push(
-    vscode.window.registerTreeDataProvider(TOOLS_VIEW_ID, provider)
+    vscode.window.registerTreeDataProvider(viewId, provider)
   );
+}
+
+export function registerMenuTree(context: vscode.ExtensionContext): void {
+  for (const { viewId, entries } of MENU_VIEWS) {
+    registerTree(context, viewId, entries);
+  }
 }
